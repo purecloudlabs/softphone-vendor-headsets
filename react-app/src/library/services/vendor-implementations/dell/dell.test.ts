@@ -2,17 +2,15 @@ import DellService from './dell';
 import * as utils from '../../../utils';
 
 const VENDOR_ID = 0x413c;
-const PRODUCT_ID = 0xa53a;
-const NEW_PRODUCT_ID = 0xa53c;
+const PRODUCT_IDS = [0xa53a, 0xa53c, 0xa546];
 const REPORT_ID = 0x05;
-const PRODUCT_NAME = 'Dell Pro Wired Headset WH327';
 
 const createMockDevice = (overrides: Record<string, any> = {}) => {
   let inputReportHandler: ((event: any) => void) | undefined;
   const device = {
     vendorId: VENDOR_ID,
-    productId: PRODUCT_ID,
-    productName: PRODUCT_NAME,
+    productId: PRODUCT_IDS[0],
+    productName: 'Dell Headset',
     opened: false,
     collections: [{
       usagePage: 0x000b,
@@ -78,45 +76,44 @@ describe('DellService', () => {
       expect(DellService.getInstance({ logger: console, createNew: true })).not.toBe(dellService);
     });
 
-    it('reports WebHID support and recognizes both Dell product IDs', () => {
+    it('reports WebHID support and recognizes all supported Dell product IDs', () => {
       expect(dellService.isSupported()).toBe(true);
-      expect(dellService.deviceLabelMatchesVendor('Dell Pro Wired Headset WH327')).toBe(true);
-      expect(dellService.deviceLabelMatchesVendor('USB Headset (413c:a53a)')).toBe(true);
-      expect(dellService.deviceLabelMatchesVendor('USB Headset (413c:a53c)')).toBe(true);
+      PRODUCT_IDS.forEach(productId => {
+        expect(dellService.deviceLabelMatchesVendor(`USB Headset (413c:${productId.toString(16)})`)).toBe(true);
+      });
       expect(dellService.deviceLabelMatchesVendor('Unrelated headset')).toBe(false);
     });
   });
 
   describe('connect', () => {
-    it.each([PRODUCT_ID, NEW_PRODUCT_ID])('connects to Dell device product ID %s', async (productId) => {
+    it.each(PRODUCT_IDS)('connects to Dell device product ID %s', async (productId) => {
       const device = createMockDevice({ productId });
       devices = [device];
       const statusSpy = jest.spyOn(dellService, 'changeConnectionStatus');
 
-      await dellService.connect(PRODUCT_NAME);
+      await dellService.connect('Dell headset');
 
       expect(device.open).toHaveBeenCalledTimes(1);
       expect(device.addEventListener).toHaveBeenCalledWith('inputreport', expect.any(Function));
-      expect(dellService.deviceInfo).toEqual({ ProductName: PRODUCT_NAME, deviceName: PRODUCT_NAME, attached: true });
+      expect(dellService.deviceInfo).toEqual({ ProductName: 'Dell Headset', deviceName: 'Dell Headset', attached: true });
       expect(dellService.isDeviceAttached).toBe(true);
       expect(statusSpy).toHaveBeenLastCalledWith({ isConnected: true, isConnecting: false });
     });
 
-    it('uses WebHID permission request filters for both product IDs when the device is not pre-authorized', async () => {
-      const device = createMockDevice({ productId: NEW_PRODUCT_ID });
+    it.each(PRODUCT_IDS)('connects product ID %s after requesting WebHID permission', async (productId) => {
+      const device = createMockDevice({ productId });
       requestedDevices = [device];
       const permissionRequested = new Promise<() => Promise<void>>((resolve) => {
         dellService.once('webHidPermissionRequested', (event: any) => resolve(event.body.callback));
       });
 
-      const connectPromise = dellService.connect(PRODUCT_NAME);
+      const connectPromise = dellService.connect('Dell headset');
       const grantPermission = await permissionRequested;
       await grantPermission();
       await connectPromise;
 
       expect(requestDevice).toHaveBeenCalledWith({ filters: [
-        { vendorId: VENDOR_ID, productId: PRODUCT_ID },
-        { vendorId: VENDOR_ID, productId: NEW_PRODUCT_ID },
+        ...PRODUCT_IDS.map(productId => ({ vendorId: VENDOR_ID, productId })),
       ] });
       expect(dellService.isConnected).toBe(true);
     });
@@ -127,7 +124,7 @@ describe('DellService', () => {
         dellService.once('webHidPermissionRequested', (event: any) => resolve(event.body.callback));
       });
 
-      const connectPromise = dellService.connect(PRODUCT_NAME);
+      const connectPromise = dellService.connect('Dell headset');
       const grantPermission = await permissionRequested;
       await grantPermission();
       await connectPromise;
@@ -150,7 +147,7 @@ describe('DellService', () => {
         dellService.once('webHidPermissionRequested', (event: any) => resolve(event.body.callback));
       });
 
-      const connectPromise = dellService.connect(PRODUCT_NAME);
+      const connectPromise = dellService.connect('Dell headset');
       const grantPermission = await permissionRequested;
       await grantPermission();
       await connectPromise;
@@ -164,7 +161,7 @@ describe('DellService', () => {
       const device = createMockDevice({ opened: true });
       devices = [device];
 
-      await dellService.connect(PRODUCT_NAME);
+      await dellService.connect('Dell headset');
 
       expect(device.open).not.toHaveBeenCalled();
       expect(dellService.isConnected).toBe(true);
@@ -173,7 +170,7 @@ describe('DellService', () => {
     it('disconnects, closes the device, and clears device state', async () => {
       const device = createMockDevice();
       devices = [device];
-      await dellService.connect(PRODUCT_NAME);
+      await dellService.connect('Dell headset');
 
       await dellService.disconnect();
 
@@ -191,7 +188,7 @@ describe('DellService', () => {
     beforeEach(async () => {
       device = createMockDevice();
       devices = [device];
-      await dellService.connect(PRODUCT_NAME);
+      await dellService.connect('Dell headset');
     });
 
     it('uses the descriptor Report ID for output reports and sends incoming/answer call state', async () => {

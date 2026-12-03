@@ -6,7 +6,7 @@ import { checkWebHidSupport } from '../../../utils';
 
 const VENDOR_ID = 0x413c;
 //const PRODUCT_ID = 0xa53a;
-const PRODUCT_IDS = [0xa53a, 0xa53c];
+const PRODUCT_IDS = [0xa53a, 0xa53c, 0xa546];
 const HEADSET_USAGE_PAGE = 0x000b;
 const HEADSET_USAGE = 0x0005;
 const REPORT_ID = 0x05;
