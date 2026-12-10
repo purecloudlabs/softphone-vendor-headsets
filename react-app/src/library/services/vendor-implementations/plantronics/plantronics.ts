@@ -44,6 +44,10 @@ export default class PlantronicsService extends VendorImplementation {
   }
 
   isSupported (): boolean {
+    if (this.config.allowWebHid === false) {
+      return true;
+    }
+
     if (this.config.useNewPolyImplementation) {
       if (isCefHosted()) {
         return !this.config.hostedContext?.supportsWebHid();

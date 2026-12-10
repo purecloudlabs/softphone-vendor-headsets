@@ -1003,6 +1003,108 @@ describe('HeadsetService', () => {
     );
   });
 
+  describe('allowWebHid', () => {
+    const vendorClasses: any[] = [PlantronicsService, HpService, JabraNativeService, JabraService, SennheiserService, YealinkService, VBetService, CyberAcousticsService];
+    const names = (service: HeadsetService): string[] => service.implementations.map((impl) => impl.constructor.name);
+
+    const create = (extra: any): HeadsetService => {
+      vendorClasses.forEach((cls) => { cls.instance = undefined; });
+      return HeadsetService.getInstance({ logger: { ...console, debug: jest.fn() }, createNew: true, ...extra });
+    };
+
+    let savedInstances: any[];
+
+    beforeEach(() => {
+      savedInstances = vendorClasses.map((cls) => cls.instance);
+    });
+
+    afterEach(() => {
+      delete (window as any)._HostedContextFunctions;
+      vendorClasses.forEach((cls, i) => { cls.instance = savedInstances[i]; });
+    });
+
+    it.each([[false], [true], [undefined]])('should pass allowWebHid=%s to every WebHID vendor', (allowWebHid) => {
+      const service = create({ allowWebHid });
+      const webHidVendors = [service['plantronics'], service['hp'], service['jabra'], service['jabraNative'], service['yealink'], service['vbet'], service['cyberAcoustics']];
+
+      webHidVendors.forEach((vendor) => {
+        expect(vendor.config.allowWebHid).toBe(allowWebHid);
+      });
+    });
+
+    it('should only offer Plantronics and Sennheiser in a browser with WebHID when allowWebHid is false', () => {
+      const service = create({ allowWebHid: false, useNewPolyImplementation: true });
+
+      expect(names(service)).toEqual(['SennheiserService', 'PlantronicsService']);
+    });
+
+    it('should offer WebHID vendors in a browser with WebHID when allowWebHid is unset', () => {
+      const service = create({ useNewPolyImplementation: true });
+
+      expect(names(service)).toEqual(['SennheiserService', 'HpService', 'JabraService', 'YealinkService', 'VBetService', 'CyberAcousticsService']);
+    });
+
+    it('should only offer Sennheiser, Plantronics and Jabra native in CEF when allowWebHid is false', () => {
+      const hostedContext = { supportsWebHid: () => true };
+      const service = create({
+        allowWebHid: false,
+        hostedContext,
+        useNewPolyImplementation: true,
+        useWebHidOnDesktopJabra: true,
+        useWebHidOnDesktopYealink: true,
+        useWebHidOnDesktopVbet: true,
+        useWebHidOnDesktopCyberAcoustics: true
+      });
+      (service['jabraNative'] as any).cefSupportsJabra = true;
+      (window as any)._HostedContextFunctions = { get: () => true };
+
+      expect(names(service)).toEqual(['SennheiserService', 'PlantronicsService', 'JabraNativeService']);
+    });
+
+    it('should offer WebHID vendors in CEF when allowWebHid is unset', () => {
+      const hostedContext = { supportsWebHid: () => true };
+      const service = create({
+        hostedContext,
+        useNewPolyImplementation: true,
+        useWebHidOnDesktopJabra: true,
+        useWebHidOnDesktopYealink: true,
+        useWebHidOnDesktopVbet: true,
+        useWebHidOnDesktopCyberAcoustics: true
+      });
+      (service['jabraNative'] as any).cefSupportsJabra = true;
+      (window as any)._HostedContextFunctions = { get: () => true };
+
+      expect(names(service)).toEqual(['SennheiserService', 'HpService', 'JabraService', 'YealinkService', 'VBetService', 'CyberAcousticsService']);
+    });
+
+    it('should select the Jabra WebHID vendor and connect it when allowWebHid is unset', async () => {
+      const service = create({ useNewPolyImplementation: true });
+      const connectSpy = jest.spyOn(service['jabra'], 'connect').mockResolvedValue(undefined);
+
+      service.activeMicChange('Jabra Evolve2 55');
+      await new Promise(process.nextTick);
+
+      expect(service.selectedImplementation).toBe(service['jabra']);
+      expect(connectSpy).toHaveBeenCalledWith('Jabra Evolve2 55');
+    });
+
+    it('should not select or connect any WebHID vendor, request permissions or emit webHidPermissionRequested when allowWebHid is false', async () => {
+      const service = create({ allowWebHid: false, useNewPolyImplementation: true });
+      const events: any[] = [];
+      service.headsetEvents$.subscribe((event) => events.push(event));
+      const requestSpy = jest.spyOn(service['jabra'], 'requestWebHidPermissions');
+      const connectSpy = jest.spyOn(service['jabra'], 'connect').mockResolvedValue(undefined);
+
+      service.activeMicChange('Jabra Evolve2 55');
+      await new Promise(process.nextTick);
+
+      expect(service.selectedImplementation).toBeFalsy();
+      expect(connectSpy).not.toHaveBeenCalled();
+      expect(requestSpy).not.toHaveBeenCalled();
+      expect(events.filter((event) => event.event === HeadsetEvents.webHidPermissionRequested)).toEqual([]);
+    });
+  });
+
   describe('triggerDeviceLogs', () => {
     beforeEach(() => {
       headsetService = HeadsetService.getInstance(config);

@@ -168,7 +168,7 @@ export default class JabraNativeService extends VendorImplementation {
   }
 
   isSupported (): boolean {
-    return isCefHosted() && this.cefSupportsJabra && !this.config.useWebHidOnDesktopJabra;
+    return isCefHosted() && this.cefSupportsJabra && (!this.config.useWebHidOnDesktopJabra || this.config.allowWebHid === false);
   }
 
   deviceLabelMatchesVendor(label: string): boolean {

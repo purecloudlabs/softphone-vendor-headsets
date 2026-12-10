@@ -100,6 +100,26 @@ describe('JabraNativeService', () => {
 
       expect(jabraNativeService.isSupported()).toBeFalsy();
     });
+
+    it('should be supported with useWebHidOnDesktopJabra when allowWebHid is false', () => {
+      jest.spyOn(utils, 'isCefHosted').mockReturnValue(true);
+      jabraNativeService.cefSupportsJabra = true;
+      jabraNativeService.config = { logger: console, useWebHidOnDesktopJabra: true, allowWebHid: false };
+
+      expect(jabraNativeService.isSupported()).toBe(true);
+    });
+
+    it('should not be supported with useWebHidOnDesktopJabra when allowWebHid is unset or true', () => {
+      jest.spyOn(utils, 'isCefHosted').mockReturnValue(true);
+      jabraNativeService.cefSupportsJabra = true;
+      jabraNativeService.config = { logger: console, useWebHidOnDesktopJabra: true };
+
+      expect(jabraNativeService.isSupported()).toBe(false);
+
+      jabraNativeService.config = { logger: console, useWebHidOnDesktopJabra: true, allowWebHid: true };
+
+      expect(jabraNativeService.isSupported()).toBe(false);
+    });
   });
 
   describe('handleCefEvent', () => {

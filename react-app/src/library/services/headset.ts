@@ -42,14 +42,14 @@ export default class HeadsetService {
     this.headsetEvents$ = this._headsetEvents$.asObservable();
 
     this.logger = config.logger || console;
-    this.plantronics = PlantronicsService.getInstance({ logger: this.logger, appName: config.appName, hostedContext: config.hostedContext, useNewPolyImplementation: config.useNewPolyImplementation });
-    this.hp = HpService.getInstance({ logger: this.logger, appName: config.appName, hostedContext: config.hostedContext, useNewPolyImplementation: config.useNewPolyImplementation });
-    this.jabraNative = JabraNativeService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopJabra: config.useWebHidOnDesktopJabra });
-    this.jabra = JabraService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopJabra: config.useWebHidOnDesktopJabra });
+    this.plantronics = PlantronicsService.getInstance({ logger: this.logger, appName: config.appName, hostedContext: config.hostedContext, useNewPolyImplementation: config.useNewPolyImplementation, allowWebHid: config.allowWebHid });
+    this.hp = HpService.getInstance({ logger: this.logger, appName: config.appName, hostedContext: config.hostedContext, useNewPolyImplementation: config.useNewPolyImplementation, allowWebHid: config.allowWebHid });
+    this.jabraNative = JabraNativeService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopJabra: config.useWebHidOnDesktopJabra, allowWebHid: config.allowWebHid });
+    this.jabra = JabraService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopJabra: config.useWebHidOnDesktopJabra, allowWebHid: config.allowWebHid });
     this.sennheiser = SennheiserService.getInstance({ logger: this.logger });
-    this.yealink = YealinkService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopYealink: config.useWebHidOnDesktopYealink });
-    this.vbet = VBetService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopVbet: config.useWebHidOnDesktopVbet });
-    this.cyberAcoustics = CyberAcousticsService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopCyberAcoustics: config.useWebHidOnDesktopCyberAcoustics });
+    this.yealink = YealinkService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopYealink: config.useWebHidOnDesktopYealink, allowWebHid: config.allowWebHid });
+    this.vbet = VBetService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopVbet: config.useWebHidOnDesktopVbet, allowWebHid: config.allowWebHid });
+    this.cyberAcoustics = CyberAcousticsService.getInstance({ logger: this.logger, hostedContext: config.hostedContext, useWebHidOnDesktopCyberAcoustics: config.useWebHidOnDesktopCyberAcoustics, allowWebHid: config.allowWebHid });
 
     [this.plantronics, this.hp, this.jabra, this.jabraNative, this.sennheiser, this.yealink, this.vbet, this.cyberAcoustics].forEach(implementation => this.subscribeToHeadsetEvents(implementation));
   }
