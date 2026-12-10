@@ -200,6 +200,7 @@ export default class DellService extends VendorImplementation {
       this.activeConversationId = null;
       this.pendingConversationId = null;
       this.isHeld = false;
+      this.isMuted = false;
       await this.sendStateReport();
     }
   }
@@ -208,6 +209,7 @@ export default class DellService extends VendorImplementation {
     this.activeConversationId = null;
     this.pendingConversationId = null;
     this.isHeld = false;
+    this.isMuted = false;
     await this.sendStateReport();
   }
 
