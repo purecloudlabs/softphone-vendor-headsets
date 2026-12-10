@@ -60,6 +60,10 @@ export default class HpService extends VendorImplementation {
   }
 
   isSupported (): boolean {
+    if (this.config.allowWebHid === false) {
+      return false;
+    }
+
     if (this.config.useNewPolyImplementation) {
       if (isCefHosted()) {
         return this.config.hostedContext?.supportsWebHid();

@@ -107,5 +107,63 @@ describe('utils', () => {
 
       expect(checkWebHidSupport(config, 'jabra')).toBe(true);
     });
+
+    describe('allowWebHid', () => {
+      const vendors: Array<[string, string]> = [
+        ['jabra', 'useWebHidOnDesktopJabra'],
+        ['yealink', 'useWebHidOnDesktopYealink'],
+        ['vbet', 'useWebHidOnDesktopVbet'],
+        ['cyberacoustics', 'useWebHidOnDesktopCyberAcoustics']
+      ];
+
+      beforeAll(() => {
+        if (!(window.navigator as any).hid) {
+          Object.defineProperty(window.navigator, 'hid', { get: () => ({}), configurable: true });
+        }
+      });
+
+      afterEach(() => {
+        (window as any)._HostedContextFunctions = undefined;
+      });
+
+      it.each(vendors)('should return false for %s in a browser with WebHID when allowWebHid is false', (vendor, toggle) => {
+        (window as any)._HostedContextFunctions = undefined;
+        expect((window.navigator as any).hid).toBeTruthy();
+        const config = { [toggle]: true, allowWebHid: false } as unknown as ImplementationConfig;
+
+        expect(checkWebHidSupport(config, vendor)).toBe(false);
+      });
+
+      it.each(vendors)('should return true for %s in a browser with WebHID when allowWebHid is unset or true', (vendor, toggle) => {
+        (window as any)._HostedContextFunctions = undefined;
+        expect((window.navigator as any).hid).toBeTruthy();
+        const config = { [toggle]: true } as unknown as ImplementationConfig;
+
+        expect(checkWebHidSupport(config, vendor)).toBe(true);
+
+        config.allowWebHid = true;
+        expect(checkWebHidSupport(config, vendor)).toBe(true);
+      });
+
+      it.each(vendors)('should return false for %s in CEF without calling supportsWebHid when allowWebHid is false', (vendor, toggle) => {
+        (window as any)._HostedContextFunctions = { get: () => true };
+        const supportsWebHid = jest.fn().mockReturnValue(true);
+        const config = { [toggle]: true, allowWebHid: false, hostedContext: { supportsWebHid } } as unknown as ImplementationConfig;
+
+        expect(checkWebHidSupport(config, vendor)).toBe(false);
+        expect(supportsWebHid).not.toHaveBeenCalled();
+      });
+
+      it.each(vendors)('should keep %s unchanged in CEF when allowWebHid is unset or true', (vendor, toggle) => {
+        (window as any)._HostedContextFunctions = { get: () => true };
+        const supportsWebHid = jest.fn().mockReturnValue(true);
+        const config = { [toggle]: true, hostedContext: { supportsWebHid } } as unknown as ImplementationConfig;
+
+        expect(checkWebHidSupport(config, vendor)).toBe(true);
+
+        config.allowWebHid = true;
+        expect(checkWebHidSupport(config, vendor)).toBe(true);
+      });
+    });
   });
 });

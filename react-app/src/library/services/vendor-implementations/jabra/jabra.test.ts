@@ -1473,6 +1473,13 @@ describe('JabraService', () => {
         configurable: true
       });
     });
+
+    it('should return false if allowWebHid is false', () => {
+      (window as any)._HostedContextFunctions = undefined;
+      jabraService.config = { ...jabraService.config, allowWebHid: false };
+      expect(jabraService.isSupported()).toBe(false);
+      jabraService.config = { ...jabraService.config, allowWebHid: undefined };
+    });
   });
 
   describe('isDeviceInList', () => {

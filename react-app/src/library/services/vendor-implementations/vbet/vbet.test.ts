@@ -808,9 +808,23 @@ describe('VBetservice', () => {
     });
 
     it('should return false if proper values are not met', () => {
-      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true });
+      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true, configurable: true });
       jest.spyOn(utils, 'checkWebHidSupport').mockReturnValue(false);
       expect(vbetService.isSupported()).toBe(false);
+    });
+
+    it('should return false in a browser with WebHID only if allowWebHid is false', () => {
+      delete (window as any)._HostedContextFunctions;
+      expect((window.navigator as any).hid).toBeTruthy();
+      expect(vbetService.isSupported()).toBe(true);
+
+      vbetService.config = { ...vbetService.config, allowWebHid: true };
+      expect(vbetService.isSupported()).toBe(true);
+
+      vbetService.config = { ...vbetService.config, allowWebHid: false };
+      expect(vbetService.isSupported()).toBe(false);
+
+      vbetService.config = { ...vbetService.config, allowWebHid: undefined };
     });
   });
 

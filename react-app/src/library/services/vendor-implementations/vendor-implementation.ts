@@ -18,6 +18,7 @@ export interface ImplementationConfig {
   useWebHidOnDesktopVbet?: boolean;
   useWebHidOnDesktopCyberAcoustics?: boolean;
   useNewPolyImplementation?: boolean;
+  allowWebHid?: boolean;
 }
 
 export abstract class VendorImplementation extends (EventEmitter as { new(): StrictEventEmitter<EventEmitter, EmittedHeadsetEvents> }) {

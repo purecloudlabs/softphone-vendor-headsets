@@ -33,12 +33,13 @@ yarn add softphone-vendor-headsets
 <br/><br/>
 #### `getInstance`
 This will create a new instance of the headset service if one doesn't already exist. It's important to note the original instance will *always* be returned, even if you pass in different config options
-so make sure you get it right the first time. There's only one relevant option for the headset config, see below.
+so make sure you get it right the first time. See below for the headset config.
 ``` ts
 static getInstance(config: ImplementationConfig);
 
 interface ImplementationConfig {
   logger: any;
+  allowWebHid?: boolean; // false disables WebHID for every vendor; unset or true leaves it as is
 }
 ```
 <br/><br/><br/>
@@ -296,7 +297,7 @@ Value of event:
 This is a special event that is only necessary for specific devices. Certain devices (such as Jabra) support a technology known as
 [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API) that requires additional permissions in order to use the call controls.
 This event is emitted when a WebHID enabled device is selected. The event includes a `callback` function that is required in order to
-achieve additional permissions for WebHID
+achieve additional permissions for WebHID. This event is not emitted when `allowWebHid` is `false`.
 
 Declaration:
 ``` ts
@@ -361,6 +362,8 @@ Value of event:
 - This event is then sent to `headset.ts` which in turn lets the consuming app know so that the screen can properly reflect the state of the headset
 
 #### WebHID
+Pass `allowWebHid: false` to `getInstance` to turn WebHID off for every vendor.
+
 One of our supported vendors has began working with a technology known as [WebHID][1].  This is a relatively newer technology with a lot of promise but with its own caveats as well - https://wicg.github.io/webhid/
 - At this moment, WebHID only works with Chromium browsers (Google Chrome/Microsoft Edge).  Keep this in mind when developing and using the vendors we currently support
 - In order to use WebHID, you must grant permissions for the site you are currently on.  There is a function that must be called that causes a popup to show on screen where the user is then required to select their device and approve its use for WebHID purposes.  This function MUST be called with user action (i.e. clicking a button).  The solution we currently have in place is after the user changes and selects a new microphone, we check if it is the specific vendor that supports WebHID, then we emit an event that a consuming app should listen for. Once the consuming app receives that event, we will render an initial popup informing the user that additional permissions are required and prompting them to click either "Yes" or "No". Clicking "Yes" acts as the necessary `user action` and we render the necessary WebHID permission popup with the help of the passed in function.

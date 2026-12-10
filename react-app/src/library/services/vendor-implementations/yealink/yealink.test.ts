@@ -204,8 +204,20 @@ describe('YealinkService', () => {
     });
 
     it('should return false if proper values are not met', () => {
-      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true });
+      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true, configurable: true });
       jest.spyOn(utils, 'checkWebHidSupport').mockReturnValue(false);
+      expect(yealinkService.isSupported()).toBe(false);
+    });
+
+    it('should return false in a browser with WebHID only if allowWebHid is false', () => {
+      delete (window as any)._HostedContextFunctions;
+      expect((window.navigator as any).hid).toBeTruthy();
+      expect(yealinkService.isSupported()).toBe(true);
+
+      yealinkService.config = { ...yealinkService.config, allowWebHid: true };
+      expect(yealinkService.isSupported()).toBe(true);
+
+      yealinkService.config = { ...yealinkService.config, allowWebHid: false };
       expect(yealinkService.isSupported()).toBe(false);
     });
   });

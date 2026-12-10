@@ -260,8 +260,22 @@ describe('CyberAcousticsService', () => {
 
     it('should return false if proper values are not met', () => {
       jest.spyOn(utils, 'checkWebHidSupport').mockReturnValue(false);
-      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true });
+      Object.defineProperty(window, '_HostedContextFunctions', { get: () => true, configurable: true });
       expect(cyberAcousticsService.isSupported()).toBe(false);
+    });
+
+    it('should return false in a browser with WebHID only if allowWebHid is false', () => {
+      delete (window as any)._HostedContextFunctions;
+      expect((window.navigator as any).hid).toBeTruthy();
+      expect(cyberAcousticsService.isSupported()).toBe(true);
+
+      cyberAcousticsService.config = { ...cyberAcousticsService.config, allowWebHid: true };
+      expect(cyberAcousticsService.isSupported()).toBe(true);
+
+      cyberAcousticsService.config = { ...cyberAcousticsService.config, allowWebHid: false };
+      expect(cyberAcousticsService.isSupported()).toBe(false);
+
+      cyberAcousticsService.config = { ...cyberAcousticsService.config, allowWebHid: undefined };
     });
   });
 

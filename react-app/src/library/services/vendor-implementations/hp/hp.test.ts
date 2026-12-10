@@ -102,6 +102,30 @@ describe('HpService', () => {
 
       (window as any)._HostedContextFunctions = undefined;
     });
+
+    it('should return false in a browser when allowWebHid is false', () => {
+      hpService.config = { logger: console, useNewPolyImplementation: true, allowWebHid: false };
+      expect(hpService.isSupported()).toBe(false);
+    });
+
+    it('should return false in CEF when allowWebHid is false', () => {
+      hpService.config = {
+        logger: console,
+        useNewPolyImplementation: true,
+        allowWebHid: false,
+        hostedContext: { supportsWebHid: () => true }
+      };
+      (window as any)._HostedContextFunctions = true;
+
+      expect(hpService.isSupported()).toBe(false);
+
+      (window as any)._HostedContextFunctions = undefined;
+    });
+
+    it('should stay supported when allowWebHid is true', () => {
+      hpService.config = { logger: console, useNewPolyImplementation: true, allowWebHid: true };
+      expect(hpService.isSupported()).toBe(true);
+    });
   });
 
   describe('deviceName', () => {

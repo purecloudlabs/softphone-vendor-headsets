@@ -117,6 +117,30 @@ describe('PlantronicsService', () => {
 
       (window as any)._HostedContextFunctions = undefined;
     });
+
+    it('should return true in a browser with WebHID when allowWebHid is false', () => {
+      plantronicsService.config = { logger: console, useNewPolyImplementation: true, allowWebHid: false };
+      expect(plantronicsService.isSupported()).toBe(true);
+    });
+
+    it('should return true in CEF with WebHID support when allowWebHid is false', () => {
+      plantronicsService.config = {
+        logger: console,
+        useNewPolyImplementation: true,
+        allowWebHid: false,
+        hostedContext: { supportsWebHid: () => true }
+      };
+      (window as any)._HostedContextFunctions = true;
+
+      expect(plantronicsService.isSupported()).toBe(true);
+
+      (window as any)._HostedContextFunctions = undefined;
+    });
+
+    it('should stay unsupported with WebHID when allowWebHid is true', () => {
+      plantronicsService.config = { logger: console, useNewPolyImplementation: true, allowWebHid: true };
+      expect(plantronicsService.isSupported()).toBe(false);
+    });
   });
 
   describe('deviceName', () => {

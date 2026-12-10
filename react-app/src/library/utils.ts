@@ -48,6 +48,9 @@ export function debounce (func: () => void, delay: number): any {
 }
 
 export function checkWebHidSupport (config: ImplementationConfig, vendor: string): boolean {
+  if (config.allowWebHid === false) {
+    return false;
+  }
   const featureToggleForVendor = Object.keys(config).find(key => {
     return key.toLowerCase().includes(vendor);
   });
