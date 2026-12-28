@@ -339,6 +339,27 @@ describe('DellService', () => {
       expect(answerCallSpy).not.toHaveBeenCalled();
     });
 
+    it('keeps a pending incoming call when another active call ends', async () => {
+      await dellService.outgoingCall({ conversationId: 'active-call-a' });
+      await dellService.incomingCall({ conversationId: 'pending-call-b' });
+
+      await dellService.endCall('active-call-a');
+
+      expect(device.sendReport).toHaveBeenLastCalledWith(REPORT_ID, new Uint8Array([0b0100]));
+
+      await dellService.answerCall('pending-call-b');
+      expect(device.sendReport).toHaveBeenLastCalledWith(REPORT_ID, new Uint8Array([0b0001]));
+    });
+
+    it('keeps headset call state when another active call remains', async () => {
+      await dellService.outgoingCall({ conversationId: 'active-call-a' });
+      const reportsBeforeEnd = device.sendReport.mock.calls.length;
+
+      await dellService.endCall('active-call-a', true);
+
+      expect(device.sendReport).toHaveBeenCalledTimes(reportsBeforeEnd);
+    });
+
     it('does not toggle mute when the mute button is pressed without an active call', async () => {
       const muteHandler = jest.fn();
       dellService.on('deviceMuteStatusChanged', muteHandler);

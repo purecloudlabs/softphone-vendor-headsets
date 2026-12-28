@@ -210,10 +210,13 @@ export default class DellService extends VendorImplementation {
     }
   }
 
-  async endCall (conversationId: string): Promise<void> {
+  async endCall (conversationId: string, hasOtherActiveCalls?: boolean): Promise<void> {
+    if (hasOtherActiveCalls) {
+      return;
+    }
+
     if (this.activeConversationId === conversationId) {
       this.activeConversationId = null;
-      this.pendingConversationId = null;
       this.isHeld = false;
       this.isMuted = false;
       await this.sendStateReport();
