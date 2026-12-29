@@ -55,6 +55,7 @@ export default class DellService extends VendorImplementation {
   }
 
   async connect (deviceLabel: string): Promise<void> {
+    this.logger.debug('Attempting to connect Dell device');
     if (!this.isConnecting) {
       this.changeConnectionStatus({ isConnected: this.isConnected, isConnecting: true });
     }
@@ -95,6 +96,7 @@ export default class DellService extends VendorImplementation {
       }
       this.activeDevice = device;
       this._deviceInfo = { ProductName: device.productName, deviceName: device.productName, attached: true };
+      this.logger.debug(`device attached`);
       device.addEventListener('inputreport', this.handleInputReport);
       this.changeConnectionStatus({ isConnected: true, isConnecting: false });
     } catch (error) {
@@ -104,6 +106,7 @@ export default class DellService extends VendorImplementation {
   }
 
   async disconnect (): Promise<void> {
+    this.logger.debug('Attempting to disconnect Dell device');
     const device = this.activeDevice;
     if (device) {
       device.removeEventListener('inputreport', this.handleInputReport);
@@ -135,6 +138,7 @@ export default class DellService extends VendorImplementation {
       return;
     }
     const value = event.data.getUint8(0);
+    this.logger.debug(`get input report ${value}`);
     const offHook = (value & offHookFlag) !== 0;
     const mutePressed = (value & muteFlag) !== 0;
     const rejectPressed = (value & (1 << 7)) !== 0;
@@ -148,24 +152,34 @@ export default class DellService extends VendorImplementation {
         const conversationId = this.activeConversationId;
         this.endCall(conversationId);
         this.deviceEndedCall({ name: 'OnHook', conversationId });
+      } else if (offHook) {
+        this.logger.debug('No pending call, ignore off-hook key');
       }
       this.previousOffHook = offHook;
     }
 
-    if (mutePressed && !this.previousMuteButton && this.activeConversationId) {
-      this.setMute(!this.isMuted);
-      this.deviceMuteChanged({
-        name: this.isMuted ? 'CallMuted' : 'CallUnmuted',
-        isMuted: this.isMuted,
-        conversationId: this.activeConversationId,
-      });
+    if (mutePressed && !this.previousMuteButton) {
+      if (this.activeConversationId) {
+        this.setMute(!this.isMuted);
+        this.deviceMuteChanged({
+          name: this.isMuted ? 'CallMuted' : 'CallUnmuted',
+          isMuted: this.isMuted,
+          conversationId: this.activeConversationId,
+        });
+      } else {
+        this.logger.debug('No active call, ignore mute key');
+      }
     }
     this.previousMuteButton = mutePressed;
 
-    if (rejectPressed && !this.previousRejectButton && this.pendingConversationId) {
-      const conversationId = this.pendingConversationId;
-      this.rejectCall(conversationId);
-      this.deviceRejectedCall({ name: 'Reject', conversationId });
+    if (rejectPressed && !this.previousRejectButton) {
+      if (this.pendingConversationId) {
+        const conversationId = this.pendingConversationId;
+        this.rejectCall(conversationId);
+        this.deviceRejectedCall({ name: 'Reject', conversationId });
+      } else {
+        this.logger.debug('No pending call, ignore reject key');
+      }
     }
     this.previousRejectButton = rejectPressed;
 
@@ -181,6 +195,7 @@ export default class DellService extends VendorImplementation {
     if (this.pendingConversationId) value |= ringFlag;
     if (this.isHeld) value |= holdFlag;
     this.previousOffHook = !!this.activeConversationId;
+    this.logger.debug(`send output report ${value}`);
     return this.activeDevice.sendReport(REPORT_ID, new Uint8Array([value]));
   }
 
