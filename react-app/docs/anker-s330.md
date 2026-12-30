@@ -45,8 +45,9 @@ service treats that event as confirmation and can skip a subsequent `answerCall`
 ## Validation
 
 The original extension adapter was exercised with an S330 on Windows in Microsoft Edge and Teams
-Web, including an Edge-installed Teams app. Two-way mute, the mute indicator, answer and hangup
-were tested. The library port needs the same physical checks before review. Ring report writes
+Web, including an Edge-installed Teams app. The library port was then tested with the same S330
+through the Teams extension in Edge. Connection, two-way mute, mute indicator synchronization,
+incoming-call answer and hangup were confirmed on the physical device. Ring report writes
 are accepted, but audible ring behavior has not been independently confirmed. Hold report writes
 were tested and rejected by the device.
 Multi-call and cancellation behavior is covered by automated tests and needs additional hardware
