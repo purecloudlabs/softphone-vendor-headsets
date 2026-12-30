@@ -152,10 +152,9 @@ export default class AnkerService extends VendorImplementation {
     const ringing = !!this.pendingConversationId;
     const offHook = this.activeCalls.size > 0;
     const muted = this.isMuted;
-    const held = offHook && Array.from(this.activeCalls.values()).every(value => value);
-    // Off-hook must precede mute/hold because report 6 resets the other indicators.
+    // Off-hook must precede mute because report 6 resets the other indicators.
     await this.writeReports([[6, offHook ? 2 : 0], [3, ringing ? 1 : 0],
-      [4, muted ? 1 : 0], [5, held ? 1 : 0]], true);
+      [4, muted ? 1 : 0]], true);
   }
 
   private handleInput = (event: HIDInputReportEvent): void => {
@@ -245,9 +244,10 @@ export default class AnkerService extends VendorImplementation {
   }
 
   async setHold (conversationId: string, held: boolean): Promise<void> {
+    // The S330 advertises report 5 but rejects writes to it on tested hardware.
+    // Keep the application's hold state without sending an unsupported HID report.
     if (this.activeCalls.has(conversationId)) {
       this.activeCalls.set(conversationId, held);
-      await this.sendReport(5, Array.from(this.activeCalls.values()).every(value => value) ? 1 : 0);
     }
   }
 

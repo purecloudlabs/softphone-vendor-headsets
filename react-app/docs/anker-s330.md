@@ -26,13 +26,18 @@ The telephony collection uses usage page `0x0b`, usage `0x01`.
 | Input | 2 | Bit `0x02` set | Call button |
 | Output | 3 | `0` / `1` | Ring off / on |
 | Output | 4 | `0` / `1` | Mute indicator off / on |
-| Output | 5 | `0` / `1` | Hold off / on |
+| Output | 5 | Not sent | Advertised hold report; writes rejected by tested hardware |
 | Output | 6 | `0` / `2` | Idle / off-hook |
 
 Each output payload is 12 bytes, with the remaining bytes zero. The input mute bit is an absolute
 state, not a button edge. Report 6 enables call-time input and resets other indicators, so a full
-state update sends off-hook first and then restores ring, mute and hold. The adapter serializes
+state update sends off-hook first and then restores ring and mute. The adapter serializes
 these updates and ignores transient input while restoring hardware state.
+
+Report 5 returns `NotAllowedError: Failed to write the report.` on the tested S330 even though it
+appears in the descriptor. It must not be sent during initialization, call updates or cleanup.
+`setHold` records the application's state without writing to the device; hardware hold signaling
+is unsupported.
 
 Hardware answer must finish initialization before emitting `deviceAnsweredCall`. The headset
 service treats that event as confirmation and can skip a subsequent `answerCall` command.
@@ -41,8 +46,9 @@ service treats that event as confirmation and can skip a subsequent `answerCall`
 
 The original extension adapter was exercised with an S330 on Windows in Microsoft Edge and Teams
 Web, including an Edge-installed Teams app. Two-way mute, the mute indicator, answer and hangup
-were tested. The library port needs the same physical checks before review. Ring and hold reports
-are based on the device descriptor; their physical behavior has not been independently confirmed.
+were tested. The library port needs the same physical checks before review. Ring report writes
+are accepted, but audible ring behavior has not been independently confirmed. Hold report writes
+were tested and rejected by the device.
 Multi-call and cancellation behavior is covered by automated tests and needs additional hardware
 testing where the consuming application supports those scenarios.
 

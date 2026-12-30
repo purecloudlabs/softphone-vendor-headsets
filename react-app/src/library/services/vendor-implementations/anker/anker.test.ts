@@ -15,7 +15,7 @@ describe('Anker S330', () => {
   let input: (event: any) => void;
   let listeners: Record<string, (event: any) => void>;
   const reports = (): number[][] => device.sendReport.mock.calls.map(([id, data]) => [id, ...data]);
-  const states = (): number[][] => reports().slice(-4).map(report => report.slice(0, 2));
+  const states = (): number[][] => reports().slice(-3).map(report => report.slice(0, 2));
   const receive = (value: number, reportId = 2, empty = false): void => {
     input({ reportId, data: new DataView(new Uint8Array(empty ? [] : [value]).buffer) });
   };
@@ -66,7 +66,7 @@ describe('Anker S330', () => {
     expect(service.isConnected).toBe(true);
     expect(service.isDeviceAttached).toBe(true);
     expect(service.deviceInfo.ProductName).toBe('Anker PowerConf S330');
-    expect(states()).toEqual([[6, 0], [3, 0], [4, 0], [5, 0]]);
+    expect(states()).toEqual([[6, 0], [3, 0], [4, 0]]);
     expect(reports().every(report => report.length === 13 && report.slice(2).every(value => value === 0))).toBe(true);
     await service.disconnect();
     expect(device.close).toHaveBeenCalledTimes(1);
@@ -132,7 +132,7 @@ describe('Anker S330', () => {
   it('initializes hardware before emitting answer, then handles mute and hangup', async () => {
     await service.connect();
     await service.incomingCall({ conversationId: 'a' });
-    const answer = jest.fn(() => { expect(states()).toEqual([[6, 2], [3, 0], [4, 0], [5, 0]]); });
+    const answer = jest.fn(() => { expect(states()).toEqual([[6, 2], [3, 0], [4, 0]]); });
     const ended = jest.fn();
     service.on('deviceAnsweredCall', answer);
     service.on('deviceEndedCall', ended);
@@ -146,7 +146,7 @@ describe('Anker S330', () => {
     expect(ended).toHaveBeenCalledTimes(1);
     expect(ended.mock.calls[0][0].body.conversationId).toBe('a');
     expect(service.isMuted).toBe(false);
-    expect(states()).toEqual([[6, 0], [3, 0], [4, 0], [5, 0]]);
+    expect(states()).toEqual([[6, 0], [3, 0], [4, 0]]);
   });
 
   it('preserves an active muted call when rejecting another incoming call', async () => {
@@ -157,7 +157,7 @@ describe('Anker S330', () => {
     receive(9);
     await service.rejectCall('b');
     expect(service.isMuted).toBe(true);
-    expect(states()).toEqual([[6, 2], [3, 0], [4, 1], [5, 0]]);
+    expect(states()).toEqual([[6, 2], [3, 0], [4, 1]]);
     await service.rejectCall('unknown');
     await service.endCall('a');
     expect(service.isMuted).toBe(false);
@@ -167,17 +167,18 @@ describe('Anker S330', () => {
     await service.connect();
     await service.answerCall('a');
     await service.answerCall('b');
+    const beforeHold = reports().length;
     await service.setHold('unknown', true);
     await service.setHold('a', true);
-    expect(reports().slice(-1)[0].slice(0, 2)).toEqual([5, 0]);
+    expect(reports()).toHaveLength(beforeHold);
     await service.setHold('b', true);
-    expect(reports().slice(-1)[0].slice(0, 2)).toEqual([5, 1]);
+    expect(reports()).toHaveLength(beforeHold);
     await service.endCall('b');
-    expect(states()).toEqual([[6, 2], [3, 0], [4, 0], [5, 1]]);
+    expect(states()).toEqual([[6, 2], [3, 0], [4, 0]]);
     await service.setHold('a', false);
     await service.incomingCall({ conversationId: 'c' });
     await service.endCall('a');
-    expect(states()).toEqual([[6, 0], [3, 1], [4, 0], [5, 0]]);
+    expect(states()).toEqual([[6, 0], [3, 1], [4, 0]]);
     await service.endCall('c');
     await service.endAllCalls();
   });
@@ -197,7 +198,7 @@ describe('Anker S330', () => {
     connect({ device });
     await flush();
     expect(service.isConnected).toBe(true);
-    expect(states()).toEqual([[6, 2], [3, 0], [4, 1], [5, 0]]);
+    expect(states()).toEqual([[6, 2], [3, 0], [4, 1]]);
   });
 
   it('cancels a connection during lookup and device open', async () => {
@@ -357,7 +358,7 @@ describe('Anker S330', () => {
     receive(3);
     await flush();
     expect(answer).not.toHaveBeenCalled();
-    expect(states()).toEqual([[6, 0], [3, 0], [4, 0], [5, 0]]);
+    expect(states()).toEqual([[6, 0], [3, 0], [4, 0]]);
   });
 
   it('keeps output batches ordered and ignores transient mute resets during synchronization', async () => {
@@ -374,7 +375,7 @@ describe('Anker S330', () => {
     const holding = service.setHold('a', true);
     const syncing = service.rejectCall('unknown');
     await Promise.all([setting, holding, syncing]);
-    expect(states()).toEqual([[6, 2], [3, 0], [4, 0], [5, 1]]);
+    expect(states()).toEqual([[6, 2], [3, 0], [4, 0]]);
     await service.incomingCall({ conversationId: 'c' });
     await service.answerCall('c');
     expect(service.isMuted).toBe(false);
@@ -395,5 +396,22 @@ describe('Anker S330', () => {
     expect(device.open).toHaveBeenCalledTimes(2);
     expect(service.isConnected).toBe(true);
     expect(service.isDeviceAttached).toBe(true);
+  });
+
+  it('connects and controls calls when the device rejects the advertised hold report', async () => {
+    device.sendReport.mockImplementation(async (reportId: number) => {
+      if (reportId === 5) throw new DOMException('Failed to write the report.', 'NotAllowedError');
+    });
+    await service.connect();
+    expect(service.isConnected).toBe(true);
+    await service.incomingCall({ conversationId: 'a' });
+    await service.answerCall('a');
+    await service.setMute(true);
+    await service.setHold('a', true);
+    await service.setHold('a', false);
+    await service.endCall('a');
+    await service.disconnect();
+    expect(reports().every(report => report[0] !== 5)).toBe(true);
+    expect(service.isConnected).toBe(false);
   });
 });
