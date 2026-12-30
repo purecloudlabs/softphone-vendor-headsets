@@ -25,6 +25,7 @@
     "types": [
       "node",
       "jest",
+      "w3c-web-hid",
     ],
     "esModuleInterop": true,
     "jsx": "react-jsx",
