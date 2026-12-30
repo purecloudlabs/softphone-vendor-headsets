@@ -15,6 +15,7 @@ import { HeadsetEvents } from '../types/consumed-headset-events';
 import { WebHidPermissionRequest } from '..';
 import { filter } from 'rxjs';
 import VBetService from './vendor-implementations/vbet/vbet';
+import AnkerService from './vendor-implementations/anker/anker';
 
 jest.mock('broadcast-channel');
 
@@ -64,6 +65,7 @@ describe('HeadsetService', () => {
     cyberacoustics.removeAllListeners();
     vbet.removeAllListeners();
     jabra.removeAllListeners();
+    headsetService.anker.removeAllListeners();
     headsetService = null;
     plantronics = null;
     hp = null;
@@ -97,19 +99,74 @@ describe('HeadsetService', () => {
   describe('implementations', () => {
     it('should only include implementations that are supported', () => {
       headsetService = HeadsetService.getInstance(config);
-      [headsetService['plantronics'], headsetService['hp'], headsetService['sennheiser'], headsetService['jabra'], headsetService['jabraNative'], headsetService['yealink']]
+      [headsetService['plantronics'], headsetService['hp'], headsetService['sennheiser'], headsetService['jabra'], headsetService['jabraNative'], headsetService['yealink'], headsetService.anker]
         .forEach((impl) => {
           impl.isSupported = jest.fn().mockReturnValue(true);
         });
 
       headsetService['_implementations'] = [];
 
-      expect(headsetService.implementations.length).toBe(8);
+      expect(headsetService.implementations.length).toBe(9);
 
       [headsetService['jabra'], headsetService['jabraNative']].forEach((impl) => (impl.isSupported as jest.Mock).mockReturnValue(false));
       headsetService['_implementations'] = [];
 
-      expect(headsetService.implementations.length).toBe(6);
+      expect(headsetService.implementations.length).toBe(7);
+    });
+  });
+
+  describe('Anker S330 integration', () => {
+    it('selects the adapter and synchronizes hardware events through the public service', async () => {
+      let input: (event: any) => void;
+      const device = {
+        vendorId: 0x291a, productId: 0x3308, productName: 'Anker PowerConf S330', opened: true,
+        sendReport: jest.fn().mockResolvedValue(undefined),
+        close: jest.fn().mockResolvedValue(undefined),
+        addEventListener: jest.fn((name, callback) => { input = callback; }),
+        removeEventListener: jest.fn()
+      };
+      const originalHid = Object.getOwnPropertyDescriptor(navigator, 'hid');
+      Object.defineProperty(navigator, 'hid', { configurable: true, value: {
+        getDevices: jest.fn().mockResolvedValue([device]),
+        addEventListener: jest.fn(), removeEventListener: jest.fn()
+      } });
+      // Other service tests stub support detection on the shared singleton.
+      headsetService.anker.isSupported = AnkerService.prototype.isSupported;
+      const events = jest.fn();
+      const subscription = headsetService.headsetEvents$.subscribe(events);
+      const receive = (value: number): void => input({ reportId: 2,
+        data: new DataView(new Uint8Array([value]).buffer) });
+      const settle = async (): Promise<void> => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+
+      expect(headsetService.deviceIsSupported({ micLabel: device.productName })).toBe(true);
+      headsetService.activeMicChange(device.productName);
+      await settle();
+      expect(headsetService.selectedImplementation).toBe(headsetService.anker);
+      expect(headsetService.connectionStatus()).toBe('running');
+      await headsetService.incomingCall({ conversationId: 'anker-call' });
+      receive(3);
+      await settle();
+      expect(events).toHaveBeenCalledWith({ event: HeadsetEvents.deviceAnsweredCall,
+        payload: { conversationId: 'anker-call', name: 'OffHook' } });
+      const writes = device.sendReport.mock.calls.length;
+      // The service skips this echo; hardware answer already initialized off-hook.
+      await headsetService.answerCall('anker-call');
+      expect(device.sendReport).toHaveBeenCalledTimes(writes);
+      await headsetService.setMute(true);
+      expect(device.sendReport).toHaveBeenLastCalledWith(4, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+      receive(1);
+      expect(events).toHaveBeenCalledWith({ event: HeadsetEvents.deviceMuteStatusChanged,
+        payload: { conversationId: 'anker-call', name: 'Mute', isMuted: false } });
+      await headsetService.setMute(true);
+      expect(headsetService.anker.isMuted).toBe(true);
+      receive(3);
+      await settle();
+      expect(events).toHaveBeenCalledWith({ event: HeadsetEvents.deviceEndedCall,
+        payload: { conversationId: 'anker-call', name: 'OnHook' } });
+      await headsetService.endCall('anker-call', false);
+      await headsetService.changeImplementation(null, null);
+      subscription.unsubscribe();
+      Object.defineProperty(navigator, 'hid', originalHid);
     });
   });
 
@@ -720,6 +777,7 @@ describe('HeadsetService', () => {
 
   describe('triggerDeviceAnsweredCall', () => {
     Object.defineProperty(window.navigator, 'hid', {
+      configurable: true,
       get: () => ({
         getDevices: () => { return []; }
       })

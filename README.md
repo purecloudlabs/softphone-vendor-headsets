@@ -17,6 +17,13 @@ As of 2/12/24 we now support:
 - VBeT
 - CyberAcoustics
 
+Additional WebHID support:
+- Anker PowerConf S330 (USB vendor `0x291a`, product `0x3308`). Other Anker models are not enabled.
+
+The S330 requires a WebHID-capable browser and permission to access the device. Handle the
+`webHidPermissionRequested` event and invoke its callback from a user gesture to open the browser's
+device chooser. See [S330 protocol and hardware testing](react-app/docs/anker-s330.md) for details.
+
 ## Installation
 
 ``` sh
